@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABC to Jianpu | The Hag At The Churn</title>
+<style>
+:root{color-scheme:light;--ink:#171717;--muted:#666;--line:#c9c9c9;--paper:#fff;--panel:#f5f5f5;--accent:#2457a6}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e9e9;color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+main{max-width:1200px;margin:24px auto;padding:0 20px}
+h1{font-size:23px;margin:0 0 4px}
+.sub{font-size:13px;color:var(--muted);margin-bottom:18px}
+.controls{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:16px}
+.control-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600}
+select,textarea,button{font:inherit;border:1px solid #aaa;border-radius:6px;padding:8px;background:white;color:var(--ink)}
+textarea{width:100%;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical;margin-top:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{cursor:pointer}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+button:hover{filter:brightness(.96)}
+#description,#status{font-size:12px;color:var(--muted);margin-top:9px}
+.sheet{background:var(--paper);padding:22px;border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px #0000000b}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:1px solid var(--ink);padding-bottom:9px;margin-bottom:12px}
+.sheet-head h2{font-family:Georgia,serif;font-size:21px;margin:0}
+.sheet-head p{font-size:12px;margin:4px 0 0;color:var(--muted)}
+.keyinfo{font-size:12px;text-align:right;white-space:nowrap}
+#notation{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:12px;row-gap:16px;align-items:start}
+.measure{min-width:0;border-bottom:1px solid #ddd;padding:3px 0 8px;position:relative;overflow:visible;min-height:125px}
+.measure svg{display:block;width:100%;height:auto;overflow:visible}
+.measure-number{font-size:10px;color:#888;margin-bottom:1px}
+.scale{margin-top:18px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.scale strong{color:var(--ink);margin-right:12px}
+.notehint{font-size:11px;color:var(--muted);margin-top:8px}
+@media(max-width:760px){main{padding:0 10px}.control-grid{grid-template-columns:1fr 1fr}.sheet{padding:12px}#notation{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+@media(max-width:420px){#notation{grid-template-columns:1fr}.control-grid{grid-template-columns:1fr}}
+@page{size:A4 portrait;margin:12mm}
+@media print{
+ body{background:white}
+ main{max-width:none;margin:0;padding:0}
+ .controls,.sub,.notehint,.screen-title{display:none!important}
+ .sheet{border:0;border-radius:0;box-shadow:none;padding:0}
+ .sheet-head{margin-bottom:9mm}
+ .sheet-head h2{font-size:17pt}
+ .sheet-head p,.keyinfo{font-size:9pt}
+ #notation{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:4mm;row-gap:7mm}
+ .measure{break-inside:avoid;border-bottom:0;padding-bottom:2mm;min-height:0}
+ .measure svg{width:100%}
+ .measure-number{font-size:7pt}
+ .scale{margin-top:8mm;font-size:8pt}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1 class="screen-title">ABC to Jianpu Converter</h1>
+  <div class="sub">Four measures per line · SVG notation · A4 print layout</div>
+  <section class="controls">
+    <div class="control-grid">
+      <label>首调 tonic
+        <select id="tonic">
+          <option>G</option><option>D</option><option>Eb</option><option>E</option><option>F</option><option>F#</option><option>Ab</option><option>A</option><option>Bb</option><option>B</option><option>C</option><option>C#</option>
+        </select>
+      </label>
+      <label>Modern diatonic mode
+        <select id="mode">
+          <option value="major" selected>Ionian (major)</option>
+          <option value="dorian">Dorian</option>
+          <option value="phrygian">Phrygian</option>
+          <option value="lydian">Lydian</option>
+          <option value="mix">Mixolydian</option>
+          <option value="minor">Aeolian (natural minor)</option>
+          <option value="locrian">Locrian</option>
+        </select>
+      </label>
+      <label>Notation size
+        <select id="size"><option value="normal">Normal</option><option value="large">Large</option></select>
+      </label>
+    </div>
+    <div id="description"></div>
+    <label style="margin-top:12px">ABC input</label>
+    <textarea id="abc" rows="10" spellcheck="false">X: 1
+T: The Old Favourite
+R: jig
+M: 6/8
+L: 1/8
+K: Gmaj
+|:B3 BAB|dBA G2B|ded d2 B|ded B2A|
+B3 BAB|dBA G2B|ded cBA|G3 GAA:|
+|:g2e f2d|ege d2B|ded d2 B|ded B2d|g2e f2d|
+ege d2B|1 dge dBA|G3 GBd:|2 dge dge|dge dBA||</textarea>
+    <div class="actions">
+      <button class="primary" id="convert">Convert</button>
+      <button id="copy">Copy Jianpu text</button>
+      <button id="print">Print / Save as PDF</button>
+      <button id="reset">Reset tune</button>
+    </div>
+    <div id="status" aria-live="polite"></div>
+  </section>
+
+  <section class="sheet">
+    <header class="sheet-head">
+      <div><h2 id="title">The Hag At The Churn</h2><p id="subtitle">Jig · 6/8</p></div>
+      <div class="keyinfo" id="keyinfo">D Mixolydian · D = 1</div>
+    </header>
+    <div id="notation" aria-label="Jianpu score"></div>
+    <div class="scale" id="scale-reference"></div>
+    <div class="notehint">Each note occupies a fixed-width unit. Accidentals and augmentation dots stay inside that unit, with consistent glyph sizing. Ordinary barlines are shared between measures; repeat signs remain at the repeat boundaries.</div>
+  </section>
+</main>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const DEFAULT=`X: 1
+T: The Old Favourite
+R: jig
+M: 6/8
+L: 1/8
+K: Gmaj
+|:B3 BAB|dBA G2B|ded d2 B|ded B2A|
+B3 BAB|dBA G2B|ded cBA|G3 GAA:|
+|:g2e f2d|ege d2B|ded d2 B|ded B2d|g2e f2d|
+ege d2B|1 dge dBA|G3 GBd:|2 dge dge|dge dBA||`;
+const PC={C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,Fb:4,'E#':5,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11,Cb:11};
+const PITCH=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const SCALES={major:[0,2,4,5,7,9,11],mix:[0,2,4,5,7,9,10],dorian:[0,2,3,5,7,9,10],minor:[0,2,3,5,7,8,10],lydian:[0,2,4,6,7,9,11],phrygian:[0,1,3,5,7,8,10],locrian:[0,1,3,5,6,8,10]};
+function parseKey(k){
+ const m=k.trim().match(/^([A-G])([#b]?)(.*)$/i);
+ if(!m)return {tonic:'C',mode:'major'};
+ const s=m[3].toLowerCase();
+ const mode=s.startsWith('mix')?'mix':s.startsWith('dor')?'dorian':s.startsWith('phr')?'phrygian':s.startsWith('lyd')?'lydian':s.startsWith('loc')?'locrian':s.startsWith('aeo')||s.startsWith('min')?'minor':'major';
+ return {tonic:m[1].toUpperCase()+m[2],mode};
+}
+function parseABC(src){
+ const headers={};
+ src.split(/\r?\n/).forEach(line=>{const m=line.match(/^([A-Za-z]):\s*(.*)$/);if(m)headers[m[1]]=m[2]});
+ const key=parseKey(headers.K||'C');
+ const fifths={C:0,G:1,D:2,A:3,E:4,B:5,F:-1,Bb:-2,Eb:-3,Ab:-4,Db:-5,Gb:-6,Cb:-7};
+ const tonicMidi=PC[key.tonic]??0;
+ const relativeMajorOffset={major:0,minor:3,mix:5,dorian:-2,phrygian:-4,lydian:-5,locrian:1};
+ const relativeMajorPitch=(tonicMidi+(relativeMajorOffset[key.mode]||0)+12)%12;
+ const relativeMajorName=Object.keys(PC).find(n=>PC[n]===relativeMajorPitch&&n.length===1)||({1:'Db',3:'Eb',6:'Gb',8:'Ab',10:'Bb'}[relativeMajorPitch]);
+ const f=fifths[relativeMajorName]??0, keySig={};
+ ['F','C','G','D','A','E','B'].forEach((n,i)=>{if(f>i)keySig[n]=1;if(f< -i)keySig[n]=-1});
+ const lm=(headers.L||'1/8').match(/^(\d+)\/(\d+)$/);
+ const defaultLen=lm?Number(lm[1])/Number(lm[2]):.125;
+ let body=src.split(/\r?\n/).filter(l=>!/^([A-Za-z]):/.test(l.trim())).join(' ');
+ body=body.replace(/"[^"]*"/g,'').replace(/![^!]*!/g,'').replace(/\+[^+]*\+/g,'').replace(/\{[^}]*\}/g,'');
+ const bars=[];let current=[],acc={...keySig},leftRepeat=false,leftDouble=false,currentEnding='',pendingEnding='',activeEnding='';
+ const token=/(\[([12])|([12])(?=\s|[A-Ga-g]))|(\|:|:\||\|\||\|)|(\^{1,2}|_{1,2}|=)?([A-Ga-g])([,']*)(\d*\/\d*|\d*)|([zx])/g;
+ let m;
+ const dur=s=>!s?1:s.includes('/')?Number(s.split('/')[0]||1)/Number(s.split('/')[1]||2):Number(s);
+ const finish=(marker)=>{
+   if(current.length){const ending=currentEnding||pendingEnding||activeEnding;bars.push({notes:current,leftRepeat,leftDouble,right:marker,ending});activeEnding=(marker===':|'||marker==='||')?'':(ending||activeEnding);current=[];leftRepeat=false;leftDouble=false;currentEnding='';pendingEnding='';}
+   else {
+     if(marker==='|:')leftRepeat=true;
+     if(marker==='||')leftDouble=true;
+   }
+   if(marker===':|')acc={...keySig};
+   if(marker==='||')acc={...keySig};
+ };
+ while((m=token.exec(body))){
+   if(m[1]){const ending=m[2]||m[3];if(current.length)currentEnding=ending;else pendingEnding=ending;continue;}
+   if(m[4]){finish(m[4]);continue;}
+   if(m[9]){current.push({rest:true,dur:1});continue;}
+   if(m[6]){
+     const letter=m[6],name=letter.toUpperCase();
+     let alteration=m[5]?(m[5][0]==='^'?m[5].length:m[5][0]==='_'?-m[5].length:0):(acc[name]||0);
+     if(m[5])acc[name]=alteration;
+     let midi=(letter===letter.toLowerCase()?72:60)+({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[name])+alteration;
+     for(const c of m[7])midi+=c==="'"?12:-12;
+     current.push({midi,dur:dur(m[8]||'')});
+   }
+ }
+ if(current.length)bars.push({notes:current,leftRepeat,leftDouble,right:'',ending:currentEnding||pendingEnding||activeEnding});
+ const meter=(headers.M||'4/4').match(/^(\d+)\/(\d+)$/);
+ const unit=(headers.L||'1/8').match(/^(\d+)\/(\d+)$/);
+ const slotsPerBar=meter&&unit?Math.max(1,Math.round((Number(meter[1])/Number(meter[2]))/(Number(unit[1])/Number(unit[2])))):8;
+ const numerator=meter?Number(meter[1]):4,denominator=meter?Number(meter[2]):4;
+ const beamGroupSlots=denominator===8?(numerator===6?3:numerator===4?4:numerator===2?2:numerator):denominator===4?(numerator===2?2:numerator===4?4:numerator):denominator===2?(numerator===2?2:numerator):slotsPerBar;
+ return {headers,key,bars,slotsPerBar,beamGroupSlots};
+}
+function mapNote(note,target,scale){
+ if(note.rest)return {...note,degree:'0',oct:0,alter:0};
+ const delta=note.midi-(60+target);let best=null;
+ for(let o=-4;o<=4;o++)for(let i=0;i<7;i++){
+  const diff=delta-(o*12+scale[i]);
+  if(!best||Math.abs(diff)<Math.abs(best.diff))best={diff,o,i};
+ }
+ return {...note,degree:String(best.i+1),oct:best.o,alter:best.diff};
+}
+function svgForBar(bar,target,scale,large,index,total,slotsPerBar,beamGroupSlots){
+ const ns=bar.notes.map(n=>mapNote(n,target,scale));
+ const step=42;
+ const height=large?105:94;
+ const leftPad=23;
+ const rightPad=bar.right===':|'?25:bar.right==='||'?16:8;
+ const width=leftPad+rightPad+slotsPerBar*step;
+ const first=leftPad+step/2;
+ const positions=[];
+ let slot=0;
+ ns.forEach(n=>{positions.push(slot);slot+=Math.max(1,n.dur||1);});
+ let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Measure ${index+1}">`;
+ if(bar.ending){
+   const x1=2,x2=width-2;
+   let bracket=`M${x1} 3H${x2}`;
+   if(bar.endingStart)bracket+=` M${x1} 3V25`;
+   if(bar.endingEnd)bracket+=` M${x2} 3V25`;
+   s+=`<path d="${bracket}" fill="none" stroke="#171717" stroke-width="1.6"/>`;
+   if(bar.endingStart){
+     s+=`<text x="${leftPad}" y="15" text-anchor="middle" dominant-baseline="middle" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="#171717">${bar.ending}</text>`;
+   }
+ }
+ if(index===0||bar.leftRepeat||bar.leftDouble){
+   if(bar.leftRepeat){
+     s+=`<path d="M8 12V${height-10} M13 12V${height-10}" stroke="#222" stroke-width="1.5"/><circle cx="19" cy="42" r="2.1" fill="#222"/><circle cx="19" cy="54" r="2.1" fill="#222"/>`;
+   }else if(bar.leftDouble){
+     s+=`<path d="M5 12V${height-10} M10 12V${height-10}" stroke="#222" stroke-width="1.5"/>`;
+   }else{
+     s+=`<path d="M6 12V${height-10}" stroke="#222" stroke-width="1.2"/>`;
+   }
+ }
+ let i=0;
+ while(i<ns.length){
+  if(ns[i].rest||ns[i].dur>1){i++;continue;}
+  let j=i;
+  while(j+1<ns.length&&!ns[j+1].rest&&ns[j+1].dur<=1&&positions[j+1]===positions[j]+1&&Math.floor(positions[j+1]/beamGroupSlots)===Math.floor(positions[i]/beamGroupSlots))j++;
+  const x1=first+positions[i]*step-9,x2=first+positions[j]*step+9;
+  s+=`<path d="M${x1} 69H${x2}" stroke="#171717" stroke-width="2.2" stroke-linecap="round"/>`;
+  if(ns.slice(i,j+1).some(n=>n.dur<.75))s+=`<path d="M${x1} 74H${x2}" stroke="#171717" stroke-width="1.5"/>`;
+  i=j+1;
+ }
+ ns.forEach((n,k)=>{
+  const x=first+positions[k]*step;
+  if(n.rest){
+    s+=`<text x="${x}" y="48" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="27" dominant-baseline="middle" fill="#171717">0</text>`;
+    return;
+  }
+  const acc=n.alter>0?'♯'.repeat(Math.min(2,n.alter)):n.alter<0?'♭'.repeat(Math.min(2,-n.alter)):'';
+  const aug=n.dur>1;
+  const glyphSize=27;
+  const groupWidth=(acc?15:0)+22+(aug?7:0);
+  const groupStart=x-groupWidth/2;
+  let cursor=groupStart;
+  if(acc){
+    s+=`<text x="${cursor}" y="55" text-anchor="start" font-family="Georgia,serif" font-size="${glyphSize}" fill="#171717">${acc}</text>`;
+    cursor+=15;
+  }
+  s+=`<text x="${cursor+11}" y="53" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" font-size="${glyphSize}" font-variant-numeric="tabular-nums" fill="#171717">${n.degree}</text>`;
+  if(aug)s+=`<circle cx="${cursor+25}" cy="53" r="2.5" fill="#171717"/>`;
+  for(let d=0;d<Math.min(2,Math.abs(n.oct));d++){
+    const y=n.oct>0?25+d*7:83+d*7;
+    s+=`<circle cx="${x}" cy="${y}" r="2.7" fill="#171717"/>`;
+  }
+ });
+ const bx=width-5;
+ if(bar.right===':|'){
+   s+=`<path d="M${bx-8} 12V${height-10} M${bx-3} 12V${height-10}" stroke="#222" stroke-width="1.5"/><circle cx="${bx-14}" cy="42" r="2.1" fill="#222"/><circle cx="${bx-14}" cy="54" r="2.1" fill="#222"/>`;
+ }else if(bar.right==='||'){
+   s+=`<path d="M${bx-8} 12V${height-10} M${bx-2} 12V${height-10}" stroke="#222" stroke-width="1.5"/>`;
+ }else{
+   s+=`<path d="M${bx} 12V${height-10}" stroke="#222" stroke-width="1.2"/>`;
+ }
+ s+='</svg>';return s;
+}
+
+function spellScaleDegree(target,interval,index,scale){
+ const letters=['C','D','E','F','G','A','B'];
+ const tonicLetter=letters[Math.floor(target/2)%7]; // replaced below by chromatic-aware tonic letter
+ const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+ const pitch=(target+interval)%12;
+ const naturalByLetter={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+ const tonicName=$('tonic').value;
+ const tonicBase=tonicName[0];
+ const letterOrder=['C','D','E','F','G','A','B'];
+ const tonicIndex=letterOrder.indexOf(tonicBase);
+ const targetLetter=letterOrder[(tonicIndex+index)%7];
+ const natural=naturalByLetter[targetLetter];
+ let alteration=((pitch-natural+18)%12)-6;
+ const symbol=alteration===1?'♯':alteration===-1?'♭':alteration===2?'𝄪':alteration===-2?'𝄫':'';
+ return targetLetter+symbol;
+}
+
+function render(){
+ const src=parseABC($('abc').value);
+ const tonic=$('tonic').value,target=PC[tonic];
+ const mode=$('mode').value;
+ const scale=SCALES[mode]||SCALES.major;
+ const title=src.headers.T||'Untitled tune';
+ $('title').textContent=title;
+ $('subtitle').textContent=`${src.headers.R||'Tune'} · ${src.headers.M||'4/4'}`;
+ const keyName=PITCH[target];
+ const modeNames={major:'major',minor:'minor',mix:'mixolydian',dorian:'dorian',phrygian:'phrygian',lydian:'lydian',locrian:'locrian'};
+ const modeLabel=modeNames[mode]||'major';
+ const displayMode=mode==='major'?'Ionian':mode==='minor'?'Aeolian':mode==='mix'?'Mixolydian':mode[0].toUpperCase()+mode.slice(1);
+ $('keyinfo').textContent=`${keyName} ${displayMode} · ${displayMode}-scale numbering`;
+ $('description').textContent=`Numbering follows the ${displayMode} mode from ${keyName}.`;
+ $('notation').innerHTML=src.bars.map((bar,i)=>{
+   bar.endingStart=!!bar.ending&&(!src.bars[i-1]||src.bars[i-1].ending!==bar.ending);
+   bar.endingEnd=!!bar.ending&&(!src.bars[i+1]||src.bars[i+1].ending!==bar.ending);
+   return `<div class="measure"><div class="measure-number">${i+1}</div>${svgForBar(bar,target,scale,$('size').value==='large',i,src.bars.length,src.slotsPerBar,src.beamGroupSlots)}</div>`;
+ }).join('');
+ $('scale-reference').innerHTML='';
+ $('status').textContent=`${src.bars.length} measures · Four measures per line · ${src.slotsPerBar} note-units per measure · SVG output`;
+}
+$('convert').addEventListener('click',render);
+$('abc').addEventListener('input',render);
+$('tonic').addEventListener('change',render);
+$('size').addEventListener('change',render);
+$('mode').addEventListener('change',render);
+$('print').addEventListener('click',()=>window.print());
+$('reset').addEventListener('click',()=>{$('abc').value=DEFAULT;$('tonic').value='G';$('mode').value='mix';$('size').value='normal';render();});
+$('copy').addEventListener('click',()=>{
+ const bars=parseABC($('abc').value).bars;
+ const parsed=parseABC($('abc').value);
+ const tonic=$('tonic').value,target=PC[tonic];
+ const mode=$('mode').value;
+ const scale=SCALES[mode]||SCALES.major;
+ const text=bars.map(b=>b.notes.map(n=>{
+  if(n.rest)return '0';
+  const m=mapNote(n,target,scale);
+  return (m.alter>0?'#'.repeat(m.alter):m.alter<0?'b'.repeat(-m.alter):'')+m.degree+(m.oct>0?'↑'.repeat(m.oct):m.oct<0?'↓'.repeat(-m.oct):'');
+ }).join(' ')).join(' | ');
+ navigator.clipboard?.writeText(text).then(()=>{$('status').textContent='Jianpu text copied.'}).catch(()=>{$('status').textContent='Clipboard access unavailable in this browser.'});
+});
+render();
+})();
+</script>
+</body>
+</html>

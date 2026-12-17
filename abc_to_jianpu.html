@@ -22,19 +22,26 @@ button.primary{background:var(--accent);color:white;border-color:var(--accent)}
 button:hover{filter:brightness(.96)}
 #description,#status{font-size:12px;color:var(--muted);margin-top:9px}
 .sheet{background:var(--paper);padding:22px;border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px #0000000b}
-.sheet-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:1px solid var(--ink);padding-bottom:9px;margin-bottom:12px}
+.sheet-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:0;margin-bottom:12px;border:0;position:relative}
+.sheet-head>div:not(.keyinfo){grid-column:2;grid-row:1;text-align:center;justify-self:center}
+.sheet-head .keyinfo{grid-column:1;grid-row:1;text-align:left;white-space:normal;justify-self:start}
+.sheet-head h2{text-align:center}
 .sheet-head h2{font-family:Georgia,serif;font-size:21px;margin:0}
 .sheet-head p{font-size:12px;margin:4px 0 0;color:var(--muted)}
 .keyinfo{font-size:12px;text-align:right;white-space:nowrap}
-#notation{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:12px;row-gap:16px;align-items:start}
-.measure{min-width:0;border-bottom:1px solid #ddd;padding:3px 0 8px;position:relative;overflow:visible;min-height:125px}
+#notation{display:flex;flex-direction:column;gap:8px;position:relative}
+.measure-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));column-gap:12px;align-items:start}
+.measure-spacer{min-width:0}
+.measure{min-width:0;border-bottom:0;padding:3px 0 3px;position:relative;overflow:visible;min-height:0}
+#notation .pickup-measure{border-bottom:0}
+#notation .pickup-measure .measure-number{text-align:left;padding-left:0;margin-left:0}
 .measure svg{display:block;width:100%;height:auto;overflow:visible}
 .measure-number{font-size:10px;color:#888;margin-bottom:1px}
-.scale{margin-top:18px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.scale{display:none}
 .scale strong{color:var(--ink);margin-right:12px}
 .notehint{font-size:11px;color:var(--muted);margin-top:8px}
-@media(max-width:760px){main{padding:0 10px}.control-grid{grid-template-columns:1fr 1fr}.sheet{padding:12px}#notation{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
-@media(max-width:420px){#notation{grid-template-columns:1fr}.control-grid{grid-template-columns:1fr}}
+@media(max-width:760px){main{padding:0 10px}.control-grid{grid-template-columns:1fr 1fr}.sheet{padding:12px}.measure-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.measure-spacer{display:none}}
+@media(max-width:420px){.measure-row{grid-template-columns:1fr}.control-grid{grid-template-columns:1fr}}
 @page{size:A4 portrait;margin:12mm}
 @media print{
  body{background:white}
@@ -44,7 +51,8 @@ button:hover{filter:brightness(.96)}
  .sheet-head{margin-bottom:9mm}
  .sheet-head h2{font-size:17pt}
  .sheet-head p,.keyinfo{font-size:9pt}
- #notation{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:4mm;row-gap:7mm}
+ .measure-row{grid-template-columns:repeat(5,minmax(0,1fr));column-gap:4mm}
+ #notation{gap:4mm}
  .measure{break-inside:avoid;border-bottom:0;padding-bottom:2mm;min-height:0}
  .measure svg{width:100%}
  .measure-number{font-size:7pt}
@@ -80,12 +88,16 @@ button:hover{filter:brightness(.96)}
     </div>
     <div id="description"></div>
     <label style="margin-top:12px">ABC input</label>
-    <textarea id="abc" rows="10" spellcheck="false">X:3
-T:Cauld Kail in Aberdeen Kail-castocks in Strabogie - Bagpipe humour
-M:4/4
-L:1/8
-K:D
-e|cA A/A/A BGdB| cA A/A/A A/A/A ae|cA A/A/A BGdB|c/d/e Aa e2d::|</textarea>
+    <textarea id="abc" rows="10" spellcheck="false">X: 3
+T: Bonaparte Crossing The Alps
+R: march
+M: 4/4
+L: 1/8
+K: Amix
+E2FG|:A4 A4|ABAG (3EFE D2|B2 d2 e2B2|d4 e2fg|a3g eged|
+B2BA G2E2|1 G4 (3GAG E2|G4 E2FG:|2 A4 (3ABA G2|A4 e2fg||
+|:a3g eged|B2d2 e2f2|g3a g2e2|g4 e2fg|a3g eged|
+B2BA G2E2|1 G4 (3GAG E2|G4 e2fg:|2 A4 (3ABA G2|A4 E2FG||</textarea>
     <div class="actions">
       <button class="primary" id="convert">Convert</button>
       <button id="copy">Copy Jianpu text</button>
@@ -97,8 +109,8 @@ e|cA A/A/A BGdB| cA A/A/A A/A/A ae|cA A/A/A BGdB|c/d/e Aa e2d::|</textarea>
 
   <section class="sheet">
     <header class="sheet-head">
+      <div class="keyinfo" id="keyinfo">D Ionian (Major) 1 = D</div>
       <div><h2 id="title">The Hag At The Churn</h2><p id="subtitle">Jig · 6/8</p></div>
-      <div class="keyinfo" id="keyinfo">D Mixolydian · D = 1</div>
     </header>
     <div id="notation" aria-label="Jianpu score"></div>
     <div class="scale" id="scale-reference"></div>
@@ -109,12 +121,16 @@ e|cA A/A/A BGdB| cA A/A/A A/A/A ae|cA A/A/A BGdB|c/d/e Aa e2d::|</textarea>
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
-const DEFAULT=`X:3
-T:Cauld Kail in Aberdeen Kail-castocks in Strabogie - Bagpipe humour
-M:4/4
-L:1/8
-K:D
-e|cA A/A/A BGdB| cA A/A/A A/A/A ae|cA A/A/A BGdB|c/d/e Aa e2d::|`;
+const DEFAULT=`X: 3
+T: Bonaparte Crossing The Alps
+R: march
+M: 4/4
+L: 1/8
+K: Amix
+E2FG|:A4 A4|ABAG (3EFE D2|B2 d2 e2B2|d4 e2fg|a3g eged|
+B2BA G2E2|1 G4 (3GAG E2|G4 E2FG:|2 A4 (3ABA G2|A4 e2fg||
+|:a3g eged|B2d2 e2f2|g3a g2e2|g4 e2fg|a3g eged|
+B2BA G2E2|1 G4 (3GAG E2|G4 e2fg:|2 A4 (3ABA G2|A4 E2FG||`;
 const PC={C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,Fb:4,'E#':5,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11,Cb:11};
 const PITCH=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const SCALES={major:[0,2,4,5,7,9,11],mix:[0,2,4,5,7,9,10],dorian:[0,2,3,5,7,9,10],minor:[0,2,3,5,7,8,10],lydian:[0,2,4,6,7,9,11],phrygian:[0,1,3,5,7,8,10],locrian:[0,1,3,5,6,8,10]};
@@ -140,20 +156,29 @@ function parseABC(src){
  const defaultLen=lm?Number(lm[1])/Number(lm[2]):.125;
  let body=src.split(/\r?\n/).filter(l=>!/^([A-Za-z]):/.test(l.trim())).join(' ');
  body=body.replace(/"[^"]*"/g,'').replace(/![^!]*!/g,'').replace(/\+[^+]*\+/g,'').replace(/\{[^}]*\}/g,'');
- const bars=[];let current=[],pickup=[],seenBarline=false,group=0,lastTokenEnd=0,acc={...keySig},leftRepeat=false,leftDouble=false,currentEnding='',pendingEnding='',activeEnding='';
- const token=/(\[([12])|([12])(?=\s|[A-Ga-g]))|(\|:|:\||\|\||\|)|(\^{1,2}|_{1,2}|=)?([A-Ga-g])([,']*)(\d*\/\d*|\d*)|([zx])/g;
+ const bars=[];let current=[],pickup=[],seenBarline=false,group=0,lastTokenEnd=0,acc={...keySig},leftRepeat=false,leftDouble=false,currentEnding='',pendingEnding='',activeEnding='',repeatHasClosed=false,lineBreakNext=false,tripletRemaining=0,tripletTotal=0,tripletId=0;
+ const token=/(\[([12])|([12])(?=\s|[A-Ga-g]))|(\|:|:\||\|\||\|)|(\^{1,2}|_{1,2}|=)?([A-Ga-g])([,']*)(\d*\/\d*|\d*)|([zx])|(\(\d+)/g;
  let m;
  const dur=s=>!s?1:s.includes('/')?Number(s.split('/')[0]||1)/Number(s.split('/')[1]||2):Number(s);
  const finish=(marker)=>{
-   if(current.length){const ending=currentEnding||pendingEnding||activeEnding;bars.push({notes:current,leftRepeat,leftDouble,right:marker,ending});activeEnding=(marker===':|'||marker==='||')?'':(ending||activeEnding);current=[];leftRepeat=false;leftDouble=false;currentEnding='';pendingEnding='';group=0;}
-   else {
-     if(marker==='|:')leftRepeat=true;
-     if(marker==='||')leftDouble=true;
+   if(current.length){
+     const ending=currentEnding||pendingEnding||activeEnding;
+     bars.push({notes:current,leftRepeat,leftDouble,right:marker,ending,lineBreakBefore:lineBreakNext});
+     lineBreakNext=false;
+     activeEnding=(marker===':|'||marker==='||')?'':(ending||activeEnding);
+     current=[];leftRepeat=false;leftDouble=false;currentEnding='';pendingEnding='';group=0;
    }
+   if(marker==='|:'){
+     leftRepeat=true;
+     if(repeatHasClosed)lineBreakNext=true;
+   }
+   if(marker===':|')repeatHasClosed=true;
+   if(marker==='||')leftDouble=true;
    if(marker===':|')acc={...keySig};
    if(marker==='||')acc={...keySig};
  };
  while((m=token.exec(body))){
+   if(m[10]){group++;tripletRemaining=Number(m[10].slice(1));tripletTotal=tripletRemaining;tripletId++;lastTokenEnd=token.lastIndex;continue;}
    if(m[1]){const ending=m[2]||m[3];if(current.length)currentEnding=ending;else pendingEnding=ending;lastTokenEnd=token.lastIndex;continue;}
    if(m[4]){seenBarline=true;finish(m[4]);group=0;lastTokenEnd=token.lastIndex;continue;}
    if(m[9]){if((seenBarline?current:pickup).length&&/\s/.test(body.slice(lastTokenEnd,m.index)))group++;(seenBarline?current:pickup).push({rest:true,dur:1,group});lastTokenEnd=token.lastIndex;continue;}
@@ -164,11 +189,14 @@ function parseABC(src){
      let midi=(letter===letter.toLowerCase()?72:60)+({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[name])+alteration;
      for(const c of m[7])midi+=c==="'"?12:-12;
      if((seenBarline?current:pickup).length&&/\s/.test(body.slice(lastTokenEnd,m.index)))group++;
-     (seenBarline?current:pickup).push({midi,dur:dur(m[8]||''),group});lastTokenEnd=token.lastIndex;
+     const inTriplet=tripletRemaining>0;
+     (seenBarline?current:pickup).push({midi,dur:dur(m[8]||''),group,tupletStart:inTriplet&&tripletRemaining===tripletTotal,tupletId:inTriplet?tripletId:null});
+     if(inTriplet){tripletRemaining--;if(tripletRemaining===0)group++;}
+     lastTokenEnd=token.lastIndex;
    }
  }
  if(current.length)bars.push({notes:current,leftRepeat,leftDouble,right:'',ending:currentEnding||pendingEnding||activeEnding});
-  if(pickup.length&&bars.length)bars[0].pickup=pickup;
+  if(pickup.length&&bars.length)bars.unshift({notes:pickup,leftRepeat:false,leftDouble:false,right:'',ending:'',pickupBar:true});
  const meter=(headers.M||'4/4').match(/^(\d+)\/(\d+)$/);
  const unit=(headers.L||'1/8').match(/^(\d+)\/(\d+)$/);
  const slotsPerBar=meter&&unit?Math.max(1,Math.round((Number(meter[1])/Number(meter[2]))/(Number(unit[1])/Number(unit[2])))):8;
@@ -188,16 +216,28 @@ function mapNote(note,target,scale){
 function svgForBar(bar,target,scale,large,index,total,slotsPerBar,beamGroupSlots,maxBarSpan){
  const ns=bar.notes.map(n=>mapNote(n,target,scale));
  const step=42;
- const height=large?105:94;
- const pickupNotes=(bar.pickup||[]).map(n=>mapNote(n,target,scale));
- const leftPad=23+(pickupNotes.length?42:0);
+ const height=large?119:108;
+ const leftPad=23;
  const rightPad=bar.right===':|'?25:bar.right==='||'?16:8;
- const width=leftPad+rightPad+maxBarSpan*step;
+ const barSpan=maxBarSpan;
+ const width=leftPad+rightPad+barSpan*step;
  const first=leftPad+step/2;
  const positions=[];
  let slot=0;
  ns.forEach(n=>{positions.push(slot);slot+=Math.max(0.25,n.dur||1);});
- let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Measure ${index+1}">`;
+ let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Measure ${bar.pickupBar?0:index+1}">`;
+ ns.forEach((n,k)=>{
+  if(!n.tupletStart)return;
+  const groupNotes=ns.map((item,j)=>({item,j})).filter(x=>x.item.tupletId===n.tupletId);
+  if(groupNotes.length){
+   const x1=first+positions[groupNotes[0].j]*step;
+   const x2=first+positions[groupNotes[groupNotes.length-1].j]*step;
+   const mid=(x1+x2)/2;
+   // Rounded tuplet bracket spanning the complete group, with its label above.
+   s+=`<path d="M${x1-9} 34 Q${x1-9} 27 ${x1-3} 27 H${x2+3-6} Q${x2+9} 27 ${x2+9} 34" fill="none" stroke="#171717" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+   s+=`<text x="${mid}" y="22" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="600" fill="#171717">${groupNotes.length}</text>`;
+  }
+ });
  if(bar.ending){
    const x1=2,x2=width-2;
    let bracket=`M${x1} 3H${x2}`;
@@ -208,21 +248,9 @@ function svgForBar(bar,target,scale,large,index,total,slotsPerBar,beamGroupSlots
      s+=`<text x="${leftPad}" y="15" text-anchor="middle" dominant-baseline="middle" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="#171717">${bar.ending}</text>`;
    }
  }
- if(pickupNotes.length){
-    const n=pickupNotes[0],x=23;
-    if(n.rest){s+=`<text x="${x}" y="48" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="27" dominant-baseline="middle" fill="#171717">0</text>`;}
-    else{
-      const acc=n.alter>0?'♯'.repeat(Math.min(2,n.alter)):n.alter<0?'♭'.repeat(Math.min(2,-n.alter)):'';
-      const cursor=x-(acc?19:11);
-      if(acc)s+=`<text x="${cursor}" y="55" text-anchor="start" font-family="Georgia,serif" font-size="27" fill="#171717">${acc}</text>`;
-      s+=`<text x="${cursor+(acc?26:11)}" y="53" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" font-size="27" fill="#171717">${n.degree}</text>`;
-      for(let d=0;d<Math.min(2,Math.abs(n.oct));d++)s+=`<circle cx="${x}" cy="${n.oct>0?25+d*7:83+d*7}" r="2.7" fill="#171717"/>`;
-    }
-    s+=`<path d="M${leftPad-10} 12V${height-10}" stroke="#222" stroke-width="1.2"/>`;
-  }
-  if((index===0&&!pickupNotes.length)||bar.leftRepeat||bar.leftDouble){
+  if(!bar.pickupBar&&(index===0||bar.firstAfterPickup||bar.leftRepeat||bar.leftDouble)){
    if(bar.leftRepeat){
-     s+=`<path d="M8 12V${height-10} M13 12V${height-10}" stroke="#222" stroke-width="1.5"/><circle cx="19" cy="42" r="2.1" fill="#222"/><circle cx="19" cy="54" r="2.1" fill="#222"/>`;
+     s+=`<path d="M8 12V${height-10} M13 12V${height-10}" stroke="#222" stroke-width="1.5"/><circle cx="19" cy="52" r="2.1" fill="#222"/><circle cx="19" cy="64" r="2.1" fill="#222"/>`;
    }else if(bar.leftDouble){
      s+=`<path d="M5 12V${height-10} M10 12V${height-10}" stroke="#222" stroke-width="1.5"/>`;
    }else{
@@ -235,48 +263,59 @@ function svgForBar(bar,target,scale,large,index,total,slotsPerBar,beamGroupSlots
   let j=i;
   while(j+1<ns.length&&!ns[j+1].rest&&ns[j+1].dur<=1&&ns[j+1].group===ns[i].group&&positions[j+1]-positions[j]<=1.01)j++;
   const x1=first+positions[i]*step-9,x2=first+positions[j]*step+9;
-  s+=`<path d="M${x1} 69H${x2}" stroke="#171717" stroke-width="2.2" stroke-linecap="round"/>`;
-  ns.slice(i,j+1).forEach((note,k)=>{
-    if(note.dur<0.75){
-      const nx=first+positions[i+k]*step;
-      s+=`<path d="M${nx-7} 74H${nx+7}" stroke="#171717" stroke-width="1.5" stroke-linecap="round"/>`;
-      if(note.dur<0.375)s+=`<path d="M${nx-7} 78H${nx+7}" stroke="#171717" stroke-width="1.5" stroke-linecap="round"/>`;
+  s+=`<path d="M${x1} 79H${x2}" stroke="#171717" stroke-width="2.2" stroke-linecap="round"/>`;
+  // Connect secondary beams across consecutive sixteenth notes.
+  // An isolated sixteenth note retains a short partial beam.
+  const drawSubBeams=(threshold,y)=>{
+    let a=i;
+    while(a<=j){
+      if(!(ns[a].dur<threshold)){a++;continue;}
+      let b=a;
+      while(b+1<=j&&ns[b+1].dur<threshold&&positions[b+1]-positions[b]<=1.01)b++;
+      const xa=first+positions[a]*step;
+      const xb=first+positions[b]*step;
+      // Match the primary eighth-note beam's overall length.
+      const x1=xa-9;
+      const x2=xb+9;
+      s+=`<path d="M${x1} ${y}H${x2}" stroke="#171717" stroke-width="1.5" stroke-linecap="round"/>`;
+      a=b+1;
     }
-  });
+  };
+  drawSubBeams(0.75,84);
+  drawSubBeams(0.375,88);
   i=j+1;
  }
  ns.forEach((n,k)=>{
   const x=first+positions[k]*step;
   if(n.rest){
-    s+=`<text x="${x}" y="48" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="27" dominant-baseline="middle" fill="#171717">0</text>`;
+    s+=`<text x="${x}" y="58" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="27" dominant-baseline="middle" fill="#171717">0</text>`;
     return;
   }
   const acc=n.alter>0?'♯'.repeat(Math.min(2,n.alter)):n.alter<0?'♭'.repeat(Math.min(2,-n.alter)):'';
-  const longDuration=n.dur>1;
+  const longDuration=n.dur>=4;
   const glyphSize=27;
-  const groupWidth=(acc?15:0)+22+(longDuration?13:0);
-  const groupStart=x-groupWidth/2;
-  let cursor=groupStart;
+  // Keep the scale degree centred in its original note unit.
+  const noteX=x;
   if(acc){
-    s+=`<text x="${cursor}" y="55" text-anchor="start" font-family="Georgia,serif" font-size="${glyphSize}" fill="#171717">${acc}</text>`;
-    cursor+=15;
+    s+=`<text x="${x-18}" y="65" text-anchor="start" font-family="Georgia,serif" font-size="${glyphSize}" fill="#171717">${acc}</text>`;
   }
-  s+=`<text x="${cursor+11}" y="53" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" font-size="${glyphSize}" font-variant-numeric="tabular-nums" fill="#171717">${n.degree}</text>`;
+  s+=`<text x="${noteX}" y="63" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" font-size="${glyphSize}" font-variant-numeric="tabular-nums" fill="#171717">${n.degree}</text>`;
   if(longDuration){
-    const extraUnits=Math.max(1,Math.round(n.dur)-1);
-    s+=`<path d="M${cursor+23} 53H${cursor+23+Math.min(18,extraUnits*7)}" stroke="#171717" stroke-width="1.8" stroke-linecap="round"/>`;
+    // A sustained note uses two visible units: the degree, then one dash.
+    const dashX=x+step;
+    s+=`<path d="M${dashX-8} 63H${dashX+8}" stroke="#171717" stroke-width="1.8" stroke-linecap="round"/>`;
   }
   for(let d=0;d<Math.min(2,Math.abs(n.oct));d++){
-    const y=n.oct>0?25+d*7:83+d*7;
-    s+=`<circle cx="${x}" cy="${y}" r="2.7" fill="#171717"/>`;
+    const y=n.oct>0?35+d*7:93+d*7;
+    s+=`<circle cx="${noteX}" cy="${y}" r="2.7" fill="#171717"/>`;
   }
  });
  const bx=width-5;
- if(bar.right===':|'){
-   s+=`<path d="M${bx-8} 12V${height-10} M${bx-3} 12V${height-10}" stroke="#222" stroke-width="1.5"/><circle cx="${bx-14}" cy="42" r="2.1" fill="#222"/><circle cx="${bx-14}" cy="54" r="2.1" fill="#222"/>`;
- }else if(bar.right==='||'){
+ if(!bar.pickupBar&&bar.right===':|'){
+   s+=`<path d="M${bx-8} 12V${height-10} M${bx-3} 12V${height-10}" stroke="#222" stroke-width="1.5"/><circle cx="${bx-14}" cy="52" r="2.1" fill="#222"/><circle cx="${bx-14}" cy="64" r="2.1" fill="#222"/>`;
+ }else if(!bar.pickupBar&&bar.right==='||'){
    s+=`<path d="M${bx-8} 12V${height-10} M${bx-2} 12V${height-10}" stroke="#222" stroke-width="1.5"/>`;
- }else{
+ }else if(!bar.pickupBar){
    s+=`<path d="M${bx} 12V${height-10}" stroke="#222" stroke-width="1.2"/>`;
  }
  s+='</svg>';return s;
@@ -306,25 +345,56 @@ function render(){
  const scale=SCALES[mode]||SCALES.major;
  const title=src.headers.T||'Untitled tune';
  $('title').textContent=title;
- $('subtitle').textContent=`${src.headers.R||'Tune'} · ${src.headers.M||'4/4'}`;
+ $('subtitle').textContent='';
  const keyName=PITCH[target];
  const modeNames={major:'major',minor:'minor',mix:'mixolydian',dorian:'dorian',phrygian:'phrygian',lydian:'lydian',locrian:'locrian'};
  const modeLabel=modeNames[mode]||'major';
  const displayMode=mode==='major'?'Ionian':mode==='minor'?'Aeolian':mode==='mix'?'Mixolydian':mode[0].toUpperCase()+mode.slice(1);
- $('keyinfo').textContent=`${keyName} ${displayMode} · ${displayMode}-scale numbering`;
+ const modeDegrees={major:1,dorian:2,phrygian:3,lydian:4,mix:5,minor:6,locrian:7};
+ const modeNamesForHeader={major:'Ionian (Major)',dorian:'Dorian',phrygian:'Phrygian',lydian:'Lydian',mix:'Mixolydian',minor:'Aeolian (minor)',locrian:'Locrian'};
+ $('keyinfo').innerHTML=`<span>${modeDegrees[mode]||1} = ${keyName} &nbsp; ${src.headers.M||'4/4'}</span><br><span>${keyName} ${modeNamesForHeader[mode]||'Ionian (Major)'} ${src.headers.R||'Tune'}</span>`;
  $('description').textContent=`Numbering follows the ${displayMode} mode from ${keyName}.`;
  const maxBarSpan=Math.max(1,...src.bars.map(bar=>{
    let span=0,previousGroup=null;
    bar.notes.forEach(n=>{span+=Math.max(0.25,n.dur||1);previousGroup=n.group;});
    return span;
  }));
- $('notation').innerHTML=src.bars.map((bar,i)=>{
+ const hasPickup=!!src.bars[0]?.pickupBar;
+ $('notation').classList.remove('has-pickup');
+ $('notation').style.removeProperty('grid-template-columns');
+ const measures=src.bars.map((bar,i)=>{
+   bar.firstAfterPickup=hasPickup&&i===1;
    bar.endingStart=!!bar.ending&&(!src.bars[i-1]||src.bars[i-1].ending!==bar.ending);
    bar.endingEnd=!!bar.ending&&(!src.bars[i+1]||src.bars[i+1].ending!==bar.ending);
-   return `<div class="measure"><div class="measure-number">${i+1}</div>${svgForBar(bar,target,scale,$('size').value==='large',i,src.bars.length,src.slotsPerBar,src.beamGroupSlots,maxBarSpan)}</div>`;
- }).join('');
+   const number=bar.pickupBar?0:(hasPickup?i:i+1);
+   const klass=bar.pickupBar?'measure pickup-measure':'measure';
+   return `<div class="${klass}"><div class="measure-number">${number}</div>${svgForBar(bar,target,scale,$('size').value==='large',i,src.bars.length,src.slotsPerBar,src.beamGroupSlots,maxBarSpan)}</div>`;
+ });
+ const rows=[];
+ const makeRow=(items,indent)=>`<div class="measure-row">${indent?'<div class="measure-spacer" aria-hidden="true"></div>':''}${items.join('')}</div>`;
+ if(hasPickup){
+   rows.push(makeRow(measures.slice(0,5),false));
+   let row=[];
+   for(let i=5;i<measures.length;i++){
+     if(measures[i]&&src.bars[i].lineBreakBefore&&row.length){
+       rows.push(makeRow(row,true));row=[];
+     }
+     row.push(measures[i]);
+     if(row.length===4){rows.push(makeRow(row,true));row=[];}
+   }
+   if(row.length)rows.push(makeRow(row,true));
+ }else{
+   let row=[];
+   for(let i=0;i<measures.length;i++){
+     if(src.bars[i].lineBreakBefore&&row.length){rows.push(makeRow(row,false));row=[];}
+     row.push(measures[i]);
+     if(row.length===4){rows.push(makeRow(row,false));row=[];}
+   }
+   if(row.length)rows.push(makeRow(row,false));
+ }
+ $('notation').innerHTML=rows.join('');
  $('scale-reference').innerHTML='';
- $('status').textContent=`${src.bars.length} measures · Four measures per line · Automatic spacing from written note durations · SVG output`;
+ $('status').textContent=`${src.bars.length} measures (pickup counted as bar 0) · Four measures per line · New lines at subsequent repeated sections · Automatic spacing from written note durations · SVG output`;
 }
 $('convert').addEventListener('click',render);
 $('abc').addEventListener('input',render);

@@ -293,6 +293,7 @@ function svgForBar(bar,target,scale,large,index,total,slotsPerBar,beamGroupSlots
   }
   const acc=n.alter>0?'♯'.repeat(Math.min(2,n.alter)):n.alter<0?'♭'.repeat(Math.min(2,-n.alter)):'';
   const longDuration=n.dur>=4;
+  const dottedDuration=n.dur===3;
   const glyphSize=27;
   // Keep the scale degree centred in its original note unit.
   const noteX=x;
@@ -304,6 +305,10 @@ function svgForBar(bar,target,scale,large,index,total,slotsPerBar,beamGroupSlots
     // A sustained note uses two visible units: the degree, then one dash.
     const dashX=x+step;
     s+=`<path d="M${dashX-8} 63H${dashX+8}" stroke="#171717" stroke-width="1.8" stroke-linecap="round"/>`;
+  }
+  if(dottedDuration){
+    // A duration of three eighth-note units is shown with an augmentation dot.
+    s+=`<circle cx="${x+14}" cy="63" r="2.5" fill="#171717"/>`;
   }
   for(let d=0;d<Math.min(2,Math.abs(n.oct));d++){
     const y=n.oct>0?35+d*7:93+d*7;

@@ -156,31 +156,38 @@ function parseABC(src){
  const defaultLen=lm?Number(lm[1])/Number(lm[2]):.125;
  let body=src.split(/\r?\n/).filter(l=>!/^([A-Za-z]):/.test(l.trim())).join(' ');
  body=body.replace(/"[^"]*"/g,'').replace(/![^!]*!/g,'').replace(/\+[^+]*\+/g,'').replace(/\{[^}]*\}/g,'');
- const bars=[];let current=[],pickup=[],seenBarline=false,group=0,lastTokenEnd=0,acc={...keySig},leftRepeat=false,leftDouble=false,currentEnding='',pendingEnding='',activeEnding='',repeatHasClosed=false,lineBreakNext=false,tripletRemaining=0,tripletTotal=0,tripletId=0;
- const token=/(\[([12])|([12])(?=\s|[A-Ga-g]))|(\|:|:\||\|\||\|)|(\^{1,2}|_{1,2}|=)?([A-Ga-g])([,']*)(\d*\/\d*|\d*)|([zx])|(\(\d+)/g;
+ const bars=[];let current=[],pickup=[],seenBarline=false,partIndex=0,group=0,lastTokenEnd=0,acc={...keySig},leftRepeat=false,leftDouble=false,currentEnding='',pendingEnding='',activeEnding='',repeatHasClosed=false,lineBreakNext=false,tripletRemaining=0,tripletTotal=0,tripletId=0;
+ const token=/(\[([12])|([12])(?=\s|[A-Ga-g]))|(\|:|:\|\||:\||\|\||\|)|(\^{1,2}|_{1,2}|=)?([A-Ga-g])([,']*)(\d*\/\d*|\d*)|([zx])|(\(\d+)/g;
  let m;
  const dur=s=>!s?1:s.includes('/')?Number(s.split('/')[0]||1)/Number(s.split('/')[1]||2):Number(s);
  const finish=(marker)=>{
    if(current.length){
      const ending=currentEnding||pendingEnding||activeEnding;
-     bars.push({notes:current,leftRepeat,leftDouble,right:marker,ending,lineBreakBefore:lineBreakNext});
+     bars.push({notes:current,leftRepeat,leftDouble,right:marker,ending,lineBreakBefore:lineBreakNext,partIndex});
      lineBreakNext=false;
-     activeEnding=(marker===':|'||marker==='||')?'':(ending||activeEnding);
+     activeEnding=(marker===':|'||marker==='||'||marker===':||')?'':(ending||activeEnding);
      current=[];leftRepeat=false;leftDouble=false;currentEnding='';pendingEnding='';group=0;
    }
    if(marker==='|:'){
      leftRepeat=true;
      if(repeatHasClosed)lineBreakNext=true;
    }
-   if(marker===':|')repeatHasClosed=true;
-   if(marker==='||')leftDouble=true;
-   if(marker===':|')acc={...keySig};
-   if(marker==='||')acc={...keySig};
+   if(marker===':|'||marker===':||')repeatHasClosed=true;
+   if(marker==='||'||marker===':||')leftDouble=true;
+   if(marker===':|'||marker==='||'||marker===':||')acc={...keySig};
  };
  while((m=token.exec(body))){
    if(m[10]){group++;tripletRemaining=Number(m[10].slice(1));tripletTotal=tripletRemaining;tripletId++;lastTokenEnd=token.lastIndex;continue;}
    if(m[1]){const ending=m[2]||m[3];if(current.length)currentEnding=ending;else pendingEnding=ending;lastTokenEnd=token.lastIndex;continue;}
-   if(m[4]){seenBarline=true;finish(m[4]);group=0;lastTokenEnd=token.lastIndex;continue;}
+   if(m[4]){
+     if(!seenBarline&&pickup.length){
+       bars.push({notes:pickup,leftRepeat:false,leftDouble:false,right:'',ending:'',pickupBar:true,partIndex,lineBreakBefore:lineBreakNext});
+       pickup=[];lineBreakNext=false;
+     }
+     seenBarline=true;finish(m[4]);group=0;
+     if(m[4]==='||'||m[4]===':||'){partIndex++;seenBarline=false;lineBreakNext=true;pickup=[];leftRepeat=false;leftDouble=false;acc={...keySig};}
+     lastTokenEnd=token.lastIndex;continue;
+   }
    if(m[9]){if((seenBarline?current:pickup).length&&/\s/.test(body.slice(lastTokenEnd,m.index)))group++;(seenBarline?current:pickup).push({rest:true,dur:1,group});lastTokenEnd=token.lastIndex;continue;}
    if(m[6]){
      const letter=m[6],name=letter.toUpperCase();
@@ -195,8 +202,8 @@ function parseABC(src){
      lastTokenEnd=token.lastIndex;
    }
  }
- if(current.length)bars.push({notes:current,leftRepeat,leftDouble,right:'',ending:currentEnding||pendingEnding||activeEnding});
-  if(pickup.length&&bars.length)bars.unshift({notes:pickup,leftRepeat:false,leftDouble:false,right:'',ending:'',pickupBar:true});
+ if(current.length)bars.push({notes:current,leftRepeat,leftDouble,right:'',ending:currentEnding||pendingEnding||activeEnding,lineBreakBefore:lineBreakNext,partIndex});
+ if(pickup.length)bars.push({notes:pickup,leftRepeat:false,leftDouble:false,right:'',ending:'',pickupBar:true,partIndex,lineBreakBefore:lineBreakNext});
  const meter=(headers.M||'4/4').match(/^(\d+)\/(\d+)$/);
  const unit=(headers.L||'1/8').match(/^(\d+)\/(\d+)$/);
  const slotsPerBar=meter&&unit?Math.max(1,Math.round((Number(meter[1])/Number(meter[2]))/(Number(unit[1])/Number(unit[2])))):8;
@@ -218,7 +225,7 @@ function svgForBar(bar,target,scale,large,index,total,slotsPerBar,beamGroupSlots
  const step=42;
  const height=large?119:108;
  const leftPad=23;
- const rightPad=bar.right===':|'?25:bar.right==='||'?16:8;
+ const rightPad=(bar.right===':|'||bar.right===':||')?25:bar.right==='||'?16:8;
  const barSpan=maxBarSpan;
  const width=leftPad+rightPad+barSpan*step;
  const first=leftPad+step/2;
@@ -248,8 +255,10 @@ function svgForBar(bar,target,scale,large,index,total,slotsPerBar,beamGroupSlots
      s+=`<text x="${leftPad}" y="15" text-anchor="middle" dominant-baseline="middle" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="700" fill="#171717">${bar.ending}</text>`;
    }
  }
-  if(!bar.pickupBar&&(index===0||bar.firstAfterPickup||bar.leftRepeat||bar.leftDouble)){
-   if(bar.leftRepeat){
+  if(!bar.pickupBar&&(bar.partFirst||index===0||bar.firstAfterPickup||bar.leftRepeat||bar.leftDouble)){
+   if(bar.partFirst){
+     s+=`<path d="M6 12V${height-10}" stroke="#222" stroke-width="1.2"/>`;
+   }else if(bar.leftRepeat){
      s+=`<path d="M8 12V${height-10} M13 12V${height-10}" stroke="#222" stroke-width="1.5"/><circle cx="19" cy="52" r="2.1" fill="#222"/><circle cx="19" cy="64" r="2.1" fill="#222"/>`;
    }else if(bar.leftDouble){
      s+=`<path d="M5 12V${height-10} M10 12V${height-10}" stroke="#222" stroke-width="1.5"/>`;
@@ -316,7 +325,7 @@ function svgForBar(bar,target,scale,large,index,total,slotsPerBar,beamGroupSlots
   }
  });
  const bx=width-5;
- if(!bar.pickupBar&&bar.right===':|'){
+ if(!bar.pickupBar&&(bar.right===':|'||bar.right===':||')){
    s+=`<path d="M${bx-8} 12V${height-10} M${bx-3} 12V${height-10}" stroke="#222" stroke-width="1.5"/><circle cx="${bx-14}" cy="52" r="2.1" fill="#222"/><circle cx="${bx-14}" cy="64" r="2.1" fill="#222"/>`;
  }else if(!bar.pickupBar&&bar.right==='||'){
    s+=`<path d="M${bx-8} 12V${height-10} M${bx-2} 12V${height-10}" stroke="#222" stroke-width="1.5"/>`;
@@ -364,42 +373,42 @@ function render(){
    bar.notes.forEach(n=>{span+=Math.max(0.25,n.dur||1);previousGroup=n.group;});
    return span;
  }));
- const hasPickup=!!src.bars[0]?.pickupBar;
+ const hasPickup=src.bars.some(bar=>bar.pickupBar);
  $('notation').classList.remove('has-pickup');
  $('notation').style.removeProperty('grid-template-columns');
+ const partMeasureCounts={};
  const measures=src.bars.map((bar,i)=>{
-   bar.firstAfterPickup=hasPickup&&i===1;
+   partMeasureCounts[bar.partIndex]=(partMeasureCounts[bar.partIndex]||0)+1;
+   bar.partFirst=partMeasureCounts[bar.partIndex]===1;
+   bar.firstAfterPickup=hasPickup&&i>0&&src.bars[i-1].pickupBar;
    bar.endingStart=!!bar.ending&&(!src.bars[i-1]||src.bars[i-1].ending!==bar.ending);
    bar.endingEnd=!!bar.ending&&(!src.bars[i+1]||src.bars[i+1].ending!==bar.ending);
-   const number=bar.pickupBar?0:(hasPickup?i:i+1);
+   const number=bar.pickupBar?0:(partMeasureCounts[bar.partIndex]-(src.bars.find(b=>b.partIndex===bar.partIndex&&b.pickupBar)?1:0));
    const klass=bar.pickupBar?'measure pickup-measure':'measure';
    return `<div class="${klass}"><div class="measure-number">${number}</div>${svgForBar(bar,target,scale,$('size').value==='large',i,src.bars.length,src.slotsPerBar,src.beamGroupSlots,maxBarSpan)}</div>`;
  });
  const rows=[];
  const makeRow=(items,indent)=>`<div class="measure-row">${indent?'<div class="measure-spacer" aria-hidden="true"></div>':''}${items.join('')}</div>`;
- if(hasPickup){
-   rows.push(makeRow(measures.slice(0,5),false));
+ const parts=[];
+ src.bars.forEach((bar,i)=>{
+   if(!parts[bar.partIndex])parts[bar.partIndex]=[];
+   parts[bar.partIndex].push(measures[i]);
+ });
+ parts.forEach((part,partNo)=>{
+   let offset=0;
+   if(src.bars.find((b)=>b.partIndex===partNo)?.pickupBar){
+     rows.push(makeRow(part.slice(0,5),false));offset=5;
+   }
    let row=[];
-   for(let i=5;i<measures.length;i++){
-     if(measures[i]&&src.bars[i].lineBreakBefore&&row.length){
-       rows.push(makeRow(row,true));row=[];
-     }
-     row.push(measures[i]);
+   for(let i=offset;i<part.length;i++){
+     row.push(part[i]);
      if(row.length===4){rows.push(makeRow(row,true));row=[];}
    }
    if(row.length)rows.push(makeRow(row,true));
- }else{
-   let row=[];
-   for(let i=0;i<measures.length;i++){
-     if(src.bars[i].lineBreakBefore&&row.length){rows.push(makeRow(row,false));row=[];}
-     row.push(measures[i]);
-     if(row.length===4){rows.push(makeRow(row,false));row=[];}
-   }
-   if(row.length)rows.push(makeRow(row,false));
- }
+ });
  $('notation').innerHTML=rows.join('');
  $('scale-reference').innerHTML='';
- $('status').textContent=`${src.bars.length} measures (pickup counted as bar 0) · Four measures per line · New lines at subsequent repeated sections · Automatic spacing from written note durations · SVG output`;
+ $('status').textContent=`${src.bars.length} measures (pickup counted as bar 0) · Four measures per line · Each double barline starts a new part · Automatic spacing from written note durations · SVG output`;
 }
 $('convert').addEventListener('click',render);
 $('abc').addEventListener('input',render);
